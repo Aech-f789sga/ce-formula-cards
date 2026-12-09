@@ -456,13 +456,25 @@
   }
 
   /* ---------------- multiple choice ---------------- */
+  /* Two options that differ only by a plural ending ("Dolphin" / "Dolphins")
+     are the same word to a reader, so they can never both appear. */
+  function optionKey(title){
+    return title.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean)
+      .map(w => {
+        if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+        if (w.length > 4 && /(ses|xes|ches|shes)$/.test(w)) return w.slice(0, -2);
+        if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+        return w;
+      }).join(" ");
+  }
+
   function buildOptions(it){
     const picked = [it.i];
-    const seen = new Set([it.t.toLowerCase()]);
+    const seen = new Set([optionKey(it.t)]);
     const near = shuffle(it.near.slice());
     for (const j of near){
       if (picked.length >= 4) break;
-      const t = ITEMS[j].t.toLowerCase();
+      const t = optionKey(ITEMS[j].t);
       if (seen.has(t)) continue;
       seen.add(t);
       picked.push(j);
@@ -471,7 +483,7 @@
     if (picked.length < 4){
       for (const j of shuffle(ITEMS.filter(x => x.cat === it.cat).map(x => x.i))){
         if (picked.length >= 4) break;
-        const t = ITEMS[j].t.toLowerCase();
+        const t = optionKey(ITEMS[j].t);
         if (seen.has(t)) continue;
         seen.add(t);
         picked.push(j);
