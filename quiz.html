@@ -109,6 +109,13 @@
   }
   .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 
+  /* ---------------- status filter ---------------- */
+  .bar2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-2px 0 16px}
+  .bar2 .seg{margin-left:0;background:rgba(27,26,23,.05);border:1px solid var(--line);border-radius:13px}
+  .bar2 .seg button{padding:7px 12px;border-radius:10px}
+  .fcount{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .fcount b{color:var(--ink-2);font-weight:600}
+
   /* ---------------- shared panel ---------------- */
   .panel{
     background:var(--card);border-radius:var(--radius);border:1px solid var(--line);
@@ -286,6 +293,16 @@
     </div>
   </div>
 
+  <div class="bar2">
+    <div class="seg" id="filterSeg" role="group" aria-label="Filter by status">
+      <button data-f="all" aria-pressed="true">All</button>
+      <button data-f="unseen" aria-pressed="false">Unseen</button>
+      <button data-f="again" aria-pressed="false">Review</button>
+      <button data-f="good" aria-pressed="false">Known</button>
+    </div>
+    <span class="fcount" id="fcount">1,059 of 1,059</span>
+  </div>
+
   <section class="panel" id="mcView">
     <div class="meta">
       <span class="tag" id="mcTag">Geotechnical</span>
@@ -376,9 +393,9 @@
     cat: "all",
     mode: "mc",
     dir: "t2d",
-    reviewOnly: false,
-    known: new Set(),          // session only, per the "know" semantics
-    missed: new Set(),         // survives a reload, for "highlight for later"
+    filter: "all",             // all | unseen | again | good
+    known: new Set(),          // answered right or marked "know"
+    missed: new Set(),         // answered wrong or marked "don't know"
     mc: { queue: [], pos: 0, asked: 0, right: 0, answered: null },
     fc: { queue: [], pos: 0, flipped: false }
   };
@@ -387,17 +404,18 @@
     try{
       const raw = JSON.parse(localStorage.getItem(STORE) || "{}");
       if (Array.isArray(raw.missed)) state.missed = new Set(raw.missed);
+      if (Array.isArray(raw.known)) state.known = new Set(raw.known);
       if (raw.cat) state.cat = raw.cat;
       if (raw.mode === "mc" || raw.mode === "fc") state.mode = raw.mode;
       if (raw.dir === "t2d" || raw.dir === "d2t") state.dir = raw.dir;
-      if (typeof raw.reviewOnly === "boolean") state.reviewOnly = raw.reviewOnly;
+      if (["all","unseen","again","good"].includes(raw.filter)) state.filter = raw.filter;
     }catch(e){}
   }
   function save(){
     try{
       localStorage.setItem(STORE, JSON.stringify({
-        missed: [...state.missed], cat: state.cat, mode: state.mode,
-        dir: state.dir, reviewOnly: state.reviewOnly
+        missed: [...state.missed], known: [...state.known], cat: state.cat,
+        mode: state.mode, dir: state.dir, filter: state.filter
       }));
     }catch(e){}
   }
@@ -406,10 +424,16 @@
   const nameOf = cat => (CATS.find(c => c.id === cat) || {}).name || cat;
   const item = i => ITEMS[i];
 
+  function statusOf(i){
+    if (state.known.has(i)) return "good";
+    if (state.missed.has(i)) return "again";
+    return "unseen";
+  }
+
   function pool(){
     return ITEMS.filter(it =>
       (state.cat === "all" || it.cat === state.cat) &&
-      (!state.reviewOnly || state.missed.has(it.i))
+      (state.filter === "all" || statusOf(it.i) === state.filter)
     ).map(it => it.i);
   }
 
@@ -428,7 +452,7 @@
     const mk = (id, label, color, count, extra) => {
       const b = document.createElement("button");
       b.className = "chip" + (extra || "");
-      b.setAttribute("aria-pressed", String(state.cat === id && !state.reviewOnly));
+      b.setAttribute("aria-pressed", String(state.cat === id));
       b.dataset.cat = id;
       if (color) b.style.color = color;
       const dot = document.createElement("span");
@@ -437,25 +461,25 @@
       b.appendChild(document.createTextNode(label + (count != null ? " " + count : "")));
       b.addEventListener("click", () => {
         state.cat = id;
-        state.reviewOnly = false;
         restart();
       });
       wrap.appendChild(b);
     };
     mk("all", "All", null, ITEMS.length);
     CATS.forEach(c => mk(c.id, c.name, c.color, c.count));
-    if (state.missed.size){
-      const b = document.createElement("button");
-      b.className = "chip review";
-      b.setAttribute("aria-pressed", String(state.reviewOnly));
-      b.style.color = "#c0392b";
-      b.appendChild(document.createTextNode("Needs review " + state.missed.size));
-      b.addEventListener("click", () => { state.reviewOnly = true; restart(); });
-      wrap.appendChild(b);
-    }
   }
 
   /* ---------------- multiple choice ---------------- */
+  function emptyMsg(){
+    if (state.filter === "again")
+      return "Nothing left in the review pile. Miss a few answers and they will show up here.";
+    if (state.filter === "good")
+      return "No terms marked as known yet. Answer some correctly, or tap Know on a flashcard.";
+    if (state.filter === "unseen")
+      return "You have already been through every term in this deck.";
+    return "No terms in this deck.";
+  }
+
   /* Two options that differ only by a plural ending ("Dolphin" / "Dolphins")
      are the same word to a reader, so they can never both appear. */
   function optionKey(title){
@@ -500,9 +524,7 @@
       view.querySelector(".stem").textContent = "";
       el("opts").textContent = "";
       el("mcNum").textContent = "0 / 0";
-      el("mcStem").textContent = state.reviewOnly
-        ? "Nothing left in the review pile. Mark some answers wrong and they will show up here."
-        : "No terms in this deck.";
+      el("mcStem").textContent = emptyMsg();
       el("mcStem").classList.remove("long");
       el("verdict").textContent = "";
       el("verdict").className = "verdict";
@@ -561,7 +583,9 @@
     if (right){
       q.right++;
       state.missed.delete(it.i);
+      state.known.add(it.i);
     } else {
+      state.known.delete(it.i);
       state.missed.add(it.i);
     }
     save();
@@ -589,7 +613,17 @@
 
   function nextQ(){
     const q = state.mc;
-    if (!q.queue.length) return;
+    // with a status filter on, a term that no longer matches drops out of the run
+    if (state.filter !== "all"){
+      const keep = q.queue.filter(i => statusOf(i) === state.filter);
+      if (keep.length !== q.queue.length){
+        const cur = q.queue[q.pos];
+        const at = keep.indexOf(cur);
+        q.queue = keep;
+        q.pos = at >= 0 ? at : -1;
+      }
+    }
+    if (!q.queue.length){ renderMC(); renderHead(); return; }
     q.pos = (q.pos + 1) % q.queue.length;
     renderMC();
   }
@@ -603,9 +637,7 @@
     f.flipped = false;
 
     if (!it){
-      el("fcFront").textContent = state.reviewOnly
-        ? "Nothing left in the review pile."
-        : "No terms in this deck.";
+      el("fcFront").textContent = emptyMsg();
       el("fcBack").textContent = "";
       el("fcCount").textContent = "0 of 0";
       el("fcBar").style.width = "0%";
@@ -662,9 +694,24 @@
 
   function fcNext(step){
     const f = state.fc;
-    if (!f.queue.length) return;
+    if (!f.queue.length){ renderFC(); return; }
     f.pos = Math.max(0, Math.min(f.queue.length - 1, f.pos + step));
     renderFC();
+  }
+
+  /* keep a filtered flashcard run in step with the marks just made */
+  function pruneFC(advance){
+    const f = state.fc;
+    const cur = f.queue[f.pos];
+    const keep = f.queue.filter(i => statusOf(i) === state.filter);
+    f.queue = keep;
+    if (!keep.length){ f.pos = 0; renderFC(); renderHead(); return; }
+    const at = keep.indexOf(cur);
+    f.pos = at >= 0
+      ? (advance ? (at + 1) % keep.length : at)
+      : Math.min(f.pos, keep.length - 1);
+    renderFC();
+    renderHead();
   }
 
   function know(){
@@ -673,12 +720,13 @@
     const id = f.queue[f.pos];
     state.known.add(id);
     state.missed.delete(id);
-    f.queue.splice(f.pos, 1);
-    if (f.pos >= f.queue.length) f.pos = Math.max(0, f.queue.length - 1);
     save();
     paintScore();
-    renderFC();
     renderChips();
+    if (state.filter !== "all"){ pruneFC(true); return; }
+    f.queue.splice(f.pos, 1);
+    if (f.pos >= f.queue.length) f.pos = Math.max(0, f.queue.length - 1);
+    renderFC();
   }
 
   function dontKnow(){
@@ -687,15 +735,16 @@
     const id = f.queue[f.pos];
     state.missed.add(id);
     state.known.delete(id);
+    save();
+    paintScore();
+    renderChips();
+    if (state.filter !== "all"){ pruneFC(true); return; }
     // come back a few cards later rather than immediately
     f.queue.splice(f.pos, 1);
     const back = Math.min(f.queue.length, f.pos + 4);
     f.queue.splice(back, 0, id);
     f.pos = Math.min(f.pos, f.queue.length - 1);
-    save();
-    paintScore();
     renderFC();
-    renderChips();
   }
 
   /* ---------------- chrome ---------------- */
@@ -708,11 +757,22 @@
   function renderHead(){
     const cat = CATS.find(c => c.id === state.cat);
     const n = pool().length;
-    el("title").textContent = state.reviewOnly ? "Needs review" : (cat ? cat.name : "All terms");
-    el("sub").textContent = state.reviewOnly
-      ? "The terms you have answered wrong or marked as don't know."
-      : (cat ? cat.name + " — " + n + " terms and definitions."
-             : ITEMS.length.toLocaleString() + " terms and definitions across six decks.");
+    const base = cat ? cat.name : "All terms";
+    el("title").textContent = state.filter === "all"
+      ? base
+      : ({unseen:"Unseen", again:"Needs review", good:"Known"})[state.filter] +
+        (cat ? " · " + cat.name : "");
+    if (state.filter === "all"){
+      el("sub").textContent = cat
+        ? cat.name + " — " + n + " terms and definitions."
+        : ITEMS.length.toLocaleString() + " terms and definitions across six decks.";
+    } else {
+      el("sub").textContent = n + (n === 1 ? " term " : " terms ") +
+        (state.filter === "unseen" ? "not seen yet" :
+         state.filter === "again" ? "marked for review" : "marked as known") +
+        (cat ? " in " + cat.name : "") + ".";
+    }
+    el("fcount").innerHTML = "<b>" + n.toLocaleString() + "</b> of " + ITEMS.length.toLocaleString();
   }
 
   function restart(){
@@ -729,6 +789,8 @@
       b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode)));
     document.querySelectorAll("#dirSeg button").forEach(b =>
       b.setAttribute("aria-pressed", String(b.dataset.dir === state.dir)));
+    document.querySelectorAll("#filterSeg button").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)));
     el("mcView").hidden = state.mode !== "mc";
     el("fcView").hidden = state.mode !== "fc";
     paintScore();
@@ -755,6 +817,13 @@
     state.dir = b.dataset.dir;
     save();
     renderAll();
+  });
+  el("filterSeg").addEventListener("click", e => {
+    const b = e.target.closest("button[data-f]");
+    if (!b) return;
+    if (state.filter === b.dataset.f) return;
+    state.filter = b.dataset.f;
+    restart();
   });
   el("btnNextQ").addEventListener("click", nextQ);
   el("btnSkip").addEventListener("click", nextQ);

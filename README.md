@@ -63,13 +63,25 @@ Answer with the mouse or keys `1`–`4`. A correct answer advances on its own; a
 Flip between the two directions with **Term → Definition** / **Definition → Term** — the toggle changes which side starts face up.
 
 - **Next / Previous** move through the deck.
-- **Know** takes the card out of the session — you will not see it again until you reload.
-- **Don't know** highlights the card and drops it back in about four cards later, so it keeps coming back until you know it.
-- Marked cards show a *needs review* badge on the back, and a **Needs review** chip appears in the deck bar to filter straight to them.
+- **Know** files the card as known and takes it out of the run.
+- **Don't know** marks it for review and drops it back in about four cards later, so it keeps coming back until you know it.
+- Marked cards show a *needs review* badge on the back.
+
+### All / Unseen / Review / Known
+The filter under the deck chips works the same way as on the formula deck, and applies to both modes:
+
+| Filter | Shows |
+| --- | --- |
+| **All** | every term in the selected deck |
+| **Unseen** | terms you have not answered yet |
+| **Review** | terms answered wrong or marked *don't know* |
+| **Known** | terms answered right or marked *know* |
+
+The count beside it (`812 of 1,059`) is the size of the current pool. Switching filter restarts the run from that pool; clearing the last card out of **Review** or **Unseen** shows an empty-state message rather than looping.
 
 Keyboard: `Space` flip · `←` `→` prev / next · `K` know · `X` don't know · `M` switch mode · `1`–`4` answer.
 
-Progress is per device in `localStorage`: the *know* marks are session-only by design, while the *don't know* marks persist so you can pick the review pile back up tomorrow.
+Progress is per device in `localStorage`: both the *know* and the *don't know* marks persist, so the Known and Review piles are still there tomorrow.
 
 ---
 
