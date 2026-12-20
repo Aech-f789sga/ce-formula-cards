@@ -5,7 +5,7 @@ Two study tools for the Philippine Civil Engineering Licensure Examination, buil
 | Page | What it is |
 | --- | --- |
 | `index.html` | **Formula Deck** — 1,192 formula cards cropped straight out of Engr. APJO's RCE formula card PDF |
-| `quiz.html` | **Term Quiz** — 752 definitions from the Engineereya definition-of-terms decks, as multiple choice or flashcards |
+| `quiz.html` | **Term Quiz** — 1,059 definitions from the Engineereya definition-of-terms decks, as multiple choice or flashcards |
 
 Both pages link to each other from the top bar.
 
@@ -41,17 +41,16 @@ Every card has a shareable link (`index.html#p033-00`), so a specific formula ca
 
 ## 2. Term Quiz (`quiz.html`)
 
-**752 unique term/definition pairs**, sorted into five subject decks:
+**1,059 term/definition pairs** from six decks:
 
 | Deck | Terms |
 | --- | --- |
 | Geotechnical | 150 |
 | Hydraulics | 101 |
-| Structural | 101 |
-| Highway & Transportation | 307 |
-| Ports & Harbor | 93 |
-
-The source *Definition of Terms* PDF is an alphabetical glossary that mixes every subject, and the combined Highway/Ports PDF returns to highway on its last three pages; both were re-sorted by subject and folded into the decks above. Where a term appeared in more than one source, the copies were merged and the fuller definition kept. Terms the source listed twice under different names share one card whose title carries both names (Gage Pressure / Relative Pressure, Strip footing / Continuous footing, Basic capacity / Road capacity, Tangent runout (Tro) / Tangent run out, Speed Capacity / Capacity, Joint spalling / Joint or crack spalling). Mean free speed and Maximum free speed stay separate cards because they are different quantities, and definitions the source had copied onto a neighbouring term were corrected. Entries that are notation or reference knowledge rather than terms (160 DM, 90 LC, letter spacing, 60 kph, 2,000 vehicles/hour) are kept as cards too.
+| Structural | 99 |
+| Transportation | 303 |
+| Highway | 240 |
+| Ports & Harbor | 166 |
 
 Two modes, switched from the segmented control above the card:
 
@@ -78,11 +77,11 @@ The filter under the deck chips works the same way as on the formula deck, and a
 | **Review** | terms answered wrong or marked *don't know* |
 | **Known** | terms answered right or marked *know* |
 
-The count beside it (`812 of 752`) is the size of the current pool. Switching filter restarts the run from that pool; clearing the last card out of **Review** or **Unseen** shows an empty-state message rather than looping.
+The count beside it (`812 of 1,059`) is the size of the current pool. Switching filter restarts the run from that pool; clearing the last card out of **Review** or **Unseen** shows an empty-state message rather than looping.
 
 Keyboard: `Space` flip · `←` `→` prev / next · `K` know · `X` don't know · `M` switch mode · `1`–`4` answer.
 
-Progress is per device in `localStorage`: both the *know* and the *don't know* marks persist, so the Known and Review piles are still there tomorrow. Marks are stored against a stable term key rather than a card position, and a `legacy` map in `terms.js` migrates marks saved by earlier versions, so re-sorting the deck never loses progress.
+Progress is per device in `localStorage`: both the *know* and the *don't know* marks persist, so the Known and Review piles are still there tomorrow.
 
 ---
 
@@ -92,7 +91,7 @@ Progress is per device in `localStorage`: both the *know* and the *don't know* m
 index.html          formula deck (HTML + CSS + JS, no dependencies)
 quiz.html           term quiz (HTML + CSS + JS, no dependencies)
 data.js             formula deck data: 1,192 cards
-terms.js            quiz data: 752 terms + precomputed confusion candidates + legacy index map
+terms.js            quiz data: 1,059 terms + precomputed confusion candidates
 assets/cards/*.jpg  the cropped formula images
 _build/             reproducible pipelines (Python + PyMuPDF)
 ```
@@ -146,6 +145,6 @@ The repo is a plain static site. On Vercel: import the repo, framework preset **
 ## Credit
 
 - **Formulas** — **Engr. Aleah Pearl Javier Once, RCE 2024** ("Engr. APJO"). Her formula card deck is the source of all 1,192 formula cards; the handwriting and every equation on them are hers.
-- **Terms** — **Engineereya's Vlog**, whose definition-of-terms decks (Geotechnical, Fluid Mechanics & Hydraulics, Structural & Construction, Highway & Ports/Harbor, and the general Definition of Terms glossary) are the source of all 752 definitions.
+- **Terms** — **Engineereya's Vlog**, whose definition-of-terms decks (Geotechnical, Fluid Mechanics & Hydraulics, Structural & Construction, Transportation, Highway & Ports/Harbor) are the source of all 1,059 definitions.
 
 Both credits are also shown at the bottom of their page on the site. This repo only re-presents that material as interactive study tools; the engineering content is theirs. Terms are reproduced as written in the source PDFs, including their wording and any source typos.
