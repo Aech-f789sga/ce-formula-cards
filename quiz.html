@@ -282,7 +282,7 @@
 <main class="wrap">
   <div class="head">
     <h1 id="title">All terms</h1>
-    <p id="sub">1,059 terms and definitions from the Engineereya review decks.</p>
+    <p id="sub">740 terms and definitions from the Engineereya review decks.</p>
   </div>
 
   <div class="bar">
@@ -300,7 +300,7 @@
       <button data-f="again" aria-pressed="false">Review</button>
       <button data-f="good" aria-pressed="false">Known</button>
     </div>
-    <span class="fcount" id="fcount">1,059 of 1,059</span>
+    <span class="fcount" id="fcount">740 of 740</span>
   </div>
 
   <section class="panel" id="mcView">
@@ -372,7 +372,7 @@
 
   <p class="credit">
     Terms and definitions from <b>Engineereya's Vlog</b>
-    <span class="sep">·</span> Geotechnical, Hydraulics, Structural, Transportation, Highway &amp; Ports
+    <span class="sep">·</span> Geotechnical, Hydraulics, Structural, Highway &amp; Transportation, Ports &amp; Harbor
   </p>
 </main>
 
@@ -383,6 +383,8 @@
 
   const CATS = window.TERMS.cats;
   const ITEMS = window.TERMS.items;
+  const LEGACY = window.TERMS.legacy || [];
+  const KEYS = new Set(ITEMS.map(it => it.k));
   const STORE = "cefc.terms.v1";
   const LETTERS = ["A","B","C","D"];
 
@@ -394,21 +396,38 @@
     mode: "mc",
     dir: "t2d",
     filter: "all",             // all | unseen | again | good
-    known: new Set(),          // answered right or marked "know"
-    missed: new Set(),         // answered wrong or marked "don't know"
+    known: new Set(),          // stable keys answered right or marked "know"
+    missed: new Set(),         // stable keys answered wrong or marked "don't know"
     mc: { queue: [], pos: 0, asked: 0, right: 0, answered: null },
     fc: { queue: [], pos: 0, flipped: false }
   };
 
+  /* Older saves stored array positions. A position is not stable when the deck
+     is re-sorted, so map it through TERMS.legacy to the term's key; marks on a
+     folded duplicate follow the term they were merged into. */
+  function reviveMarks(list){
+    const out = new Set();
+    if (!Array.isArray(list)) return out;
+    for (const v of list){
+      const k = typeof v === "number" ? LEGACY[v] : v;
+      if (typeof k === "string" && KEYS.has(k)) out.add(k);
+    }
+    return out;
+  }
+
   function load(){
     try{
       const raw = JSON.parse(localStorage.getItem(STORE) || "{}");
-      if (Array.isArray(raw.missed)) state.missed = new Set(raw.missed);
-      if (Array.isArray(raw.known)) state.known = new Set(raw.known);
+      const stale = [...(raw.missed || []), ...(raw.known || [])].some(v => typeof v === "number");
+      state.missed = reviveMarks(raw.missed);
+      state.known = reviveMarks(raw.known);
+      // a term cannot be both; "known" wins, same as the status check
+      for (const k of state.known) state.missed.delete(k);
       if (raw.cat) state.cat = raw.cat;
       if (raw.mode === "mc" || raw.mode === "fc") state.mode = raw.mode;
       if (raw.dir === "t2d" || raw.dir === "d2t") state.dir = raw.dir;
       if (["all","unseen","again","good"].includes(raw.filter)) state.filter = raw.filter;
+      if (stale) save();   // rewrite the migrated marks in the new key format
     }catch(e){}
   }
   function save(){
@@ -423,10 +442,12 @@
   const accentOf = cat => (CATS.find(c => c.id === cat) || {}).color || "#1c4f7c";
   const nameOf = cat => (CATS.find(c => c.id === cat) || {}).name || cat;
   const item = i => ITEMS[i];
+  const keyOf = i => ITEMS[i].k;
 
   function statusOf(i){
-    if (state.known.has(i)) return "good";
-    if (state.missed.has(i)) return "again";
+    const k = keyOf(i);
+    if (state.known.has(k)) return "good";
+    if (state.missed.has(k)) return "again";
     return "unseen";
   }
 
@@ -579,14 +600,15 @@
     q.answered = idx;
     const it = item(q.queue[q.pos]);
     const right = idx === it.i;
+    const k = it.k;
     q.asked++;
     if (right){
       q.right++;
-      state.missed.delete(it.i);
-      state.known.add(it.i);
+      state.missed.delete(k);
+      state.known.add(k);
     } else {
-      state.known.delete(it.i);
-      state.missed.add(it.i);
+      state.known.delete(k);
+      state.missed.add(k);
     }
     save();
 
@@ -670,7 +692,7 @@
 
     const stale = el("faceBack").querySelector(".badge");
     if (stale) stale.remove();
-    if (state.missed.has(it.i)){
+    if (state.missed.has(it.k)){
       const b = document.createElement("span");
       b.className = "badge";
       b.textContent = "needs review";
@@ -718,8 +740,9 @@
     const f = state.fc;
     if (!f.queue.length) return;
     const id = f.queue[f.pos];
-    state.known.add(id);
-    state.missed.delete(id);
+    const k = keyOf(id);
+    state.known.add(k);
+    state.missed.delete(k);
     save();
     paintScore();
     renderChips();
@@ -733,8 +756,9 @@
     const f = state.fc;
     if (!f.queue.length) return;
     const id = f.queue[f.pos];
-    state.missed.add(id);
-    state.known.delete(id);
+    const k = keyOf(id);
+    state.missed.add(k);
+    state.known.delete(k);
     save();
     paintScore();
     renderChips();
@@ -765,7 +789,7 @@
     if (state.filter === "all"){
       el("sub").textContent = cat
         ? cat.name + " — " + n + " terms and definitions."
-        : ITEMS.length.toLocaleString() + " terms and definitions across six decks.";
+        : ITEMS.length.toLocaleString() + " terms and definitions across " + CATS.length + " decks.";
     } else {
       el("sub").textContent = n + (n === 1 ? " term " : " terms ") +
         (state.filter === "unseen" ? "not seen yet" :
